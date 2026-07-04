@@ -1336,11 +1336,16 @@
     const statusEl = document.getElementById('camera-status');
     statusEl.textContent = '✓ ' + code;
     statusEl.style.color = '#2D8A4E';
+    // Normalize EAN-13 to 12-digit UPC (strip leading zero)
+    let normalizedCode = code;
+    if (/^\d{13}$/.test(code) && code.startsWith('0')) {
+      normalizedCode = code.substring(1);
+    }
     const scanInput = document.getElementById('scan-input');
-    if (scanInput) scanInput.value = code;
+    if (scanInput) scanInput.value = normalizedCode;
     setTimeout(() => {
       closeCamera();
-      lookupItem(code);
+      lookupItem(normalizedCode);
     }, 400);
   }
 
