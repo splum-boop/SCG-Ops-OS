@@ -961,10 +961,10 @@
       // Try UPC first, then Item Name
       const isNumeric = /^\d+$/.test(query);
       let formula = isNumeric
-        ? `{UPC}="${query}"`
+        ? `FIND("${query}",{UPC})>0`
         : `SEARCH(LOWER("${query.replace(/"/g, '\\"')}"), LOWER({Item Name}))`;
 
-      const maxRecords = isNumeric ? 1 : 10;
+      const maxRecords = isNumeric ? 10 : 10;
       const url = `https://api.airtable.com/v0/${AIRTABLE_BASE}/${encodeURIComponent(ITEMS_MASTER_TABLE)}?filterByFormula=${encodeURIComponent(formula)}&maxRecords=${maxRecords}`;
       const res = await fetch(url, { headers: { Authorization: `Bearer ${AIRTABLE_TOKEN}` } });
       const data = await res.json();
