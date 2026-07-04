@@ -568,8 +568,12 @@
       max-width: 90vw;
     }
     .toast.show { transform: translateX(-50%) translateY(0); }
+  @keyframes scanLine {
+    0%, 100% { top: 15%; }
+    50% { top: 80%; }
+  }
   </style>
-  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.0/dist/iife/reader.js"></script>
 </head>
 <body>
 
@@ -680,8 +684,20 @@
   </button>
 
   <div class="camera-wrap" id="camera-wrap">
-    <video id="camera-video" autoplay playsinline muted style="display:none"></video>
-    <div id="html5-qrcode-container"></div>
+    <div id="camera-container" style="display:none; position:relative; width:100%; max-width:500px; margin:12px auto; border-radius:12px; overflow:hidden; background:#000;">
+      <video id="camera-video" playsinline muted autoplay style="width:100%; display:block; border-radius:12px;"></video>
+      <canvas id="camera-canvas" style="display:none;"></canvas>
+      <div id="scan-overlay" style="position:absolute; inset:0; display:flex; align-items:center; justify-content:center; pointer-events:none;">
+        <div style="width:75%; height:30%; border:2px solid rgba(255,255,255,0.8); border-radius:8px; position:relative;">
+          <div style="position:absolute; top:-2px; left:-2px; width:20px; height:20px; border-top:3px solid #fff; border-left:3px solid #fff; border-radius:4px 0 0 0;"></div>
+          <div style="position:absolute; top:-2px; right:-2px; width:20px; height:20px; border-top:3px solid #fff; border-right:3px solid #fff; border-radius:0 4px 0 0;"></div>
+          <div style="position:absolute; bottom:-2px; left:-2px; width:20px; height:20px; border-bottom:3px solid #fff; border-left:3px solid #fff; border-radius:0 0 0 4px;"></div>
+          <div style="position:absolute; bottom:-2px; right:-2px; width:20px; height:20px; border-bottom:3px solid #fff; border-right:3px solid #fff; border-radius:0 0 4px 0;"></div>
+          <div id="scan-line" style="position:absolute; left:8px; right:8px; height:2px; background:#E07B00; top:50%; animation:scanLine 2s ease-in-out infinite;"></div>
+        </div>
+      </div>
+      <div id="camera-status" style="position:absolute; bottom:8px; left:0; right:0; text-align:center; color:#fff; font-size:12px; text-shadow:0 1px 3px rgba(0,0,0,0.8);">Point at barcode...</div>
+    </div>
     <div class="camera-close-btn" onclick="closeCamera()">Close Camera</div>
   </div>
 
@@ -766,7 +782,16 @@
   let currentItem = null;
   let pendingQueue = [];
   let lastScanMode = 'count';
-  let html5QrcodeInstance = null;
+  let cameraStream = null;
+  let scanAnimFrame = null;
+  let isCameraOpen = false;
+  let isDecoding = false;
+
+  const READER_OPTIONS = {
+    tryHarder: true,
+    formats: ['EAN-13', 'EAN-8', 'UPC-A', 'UPC-E', 'Code128', 'Code39'],
+    maxNumberOfSymbols: 1
+  };
   let barcodeBuffer = '';
   let barcodeTimer = null;
   let lookupResultsCache = [];
@@ -1229,43 +1254,99 @@
 
   // ── CAMERA ──
   async function toggleCamera() {
+    if (isCameraOpen) { closeCamera(); return; }
+
+    const container = document.getElementById('camera-container');
+    const video = document.getElementById('camera-video');
+    const statusEl = document.getElementById('camera-status');
     const wrap = document.getElementById('camera-wrap');
-    if (wrap.classList.contains('visible')) {
+
+    wrap.classList.add('visible');
+    container.style.display = 'block';
+    statusEl.textContent = 'Starting camera...';
+
+    try {
+      cameraStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920, min: 1280 }, height: { ideal: 1080, min: 720 } },
+        audio: false
+      });
+      video.srcObject = cameraStream;
+
+      await new Promise((resolve, reject) => {
+        video.onloadedmetadata = () => { video.play().then(resolve).catch(reject); };
+        setTimeout(() => reject(new Error('Camera timeout')), 5000);
+      });
+
+      isCameraOpen = true;
+      statusEl.textContent = 'Point at barcode...';
+      startDecodeLoop();
+    } catch (err) {
+      statusEl.textContent = 'Camera failed: ' + err.message;
+      container.style.display = 'none';
+      wrap.classList.remove('visible');
       closeCamera();
-    } else {
-      try {
-        wrap.classList.add('visible');
-        showToast('Camera active — hold barcode in frame');
-        html5QrcodeInstance = new Html5Qrcode('html5-qrcode-container');
-        await html5QrcodeInstance.start(
-          { facingMode: 'environment' },
-          { fps: 15, qrbox: { width: 300, height: 150 } },
-          (decodedText) => {
-            document.getElementById('scan-input').value = decodedText;
-            lookupItem(decodedText);
-            closeCamera();
-          },
-          () => { /* ignore per-frame errors */ }
-        );
-      } catch(e) {
-        wrap.classList.remove('visible');
-        html5QrcodeInstance = null;
-        showToast('Camera access denied');
-      }
     }
   }
 
-  function closeCamera() {
-    if (html5QrcodeInstance) {
-      html5QrcodeInstance.stop().then(() => {
-        html5QrcodeInstance.clear();
-        html5QrcodeInstance = null;
-      }).catch(() => {
-        html5QrcodeInstance = null;
-      });
+  function startDecodeLoop() {
+    const video = document.getElementById('camera-video');
+    const canvas = document.getElementById('camera-canvas');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+    function decodeFrame() {
+      if (!isCameraOpen) return;
+      if (video.readyState < video.HAVE_ENOUGH_DATA || isDecoding) {
+        scanAnimFrame = requestAnimationFrame(decodeFrame);
+        return;
+      }
+      isDecoding = true;
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      ZXingWASM.readBarcodesFromImageData(imageData, READER_OPTIONS)
+        .then(results => {
+          if (results.length > 0 && results[0].text) {
+            onBarcodeDetected(results[0].text, results[0].format);
+          } else {
+            isDecoding = false;
+            scanAnimFrame = requestAnimationFrame(decodeFrame);
+          }
+        })
+        .catch(() => {
+          isDecoding = false;
+          scanAnimFrame = requestAnimationFrame(decodeFrame);
+        });
     }
+
+    scanAnimFrame = requestAnimationFrame(decodeFrame);
+  }
+
+  function onBarcodeDetected(code) {
+    const statusEl = document.getElementById('camera-status');
+    statusEl.textContent = '✓ ' + code;
+    statusEl.style.color = '#2D8A4E';
+    const scanInput = document.getElementById('scan-input');
+    if (scanInput) scanInput.value = code;
+    setTimeout(() => {
+      closeCamera();
+      lookupItem(code);
+    }, 400);
+  }
+
+  function closeCamera() {
+    isCameraOpen = false;
+    isDecoding = false;
+    if (scanAnimFrame) { cancelAnimationFrame(scanAnimFrame); scanAnimFrame = null; }
+    if (cameraStream) { cameraStream.getTracks().forEach(t => t.stop()); cameraStream = null; }
+    const video = document.getElementById('camera-video');
+    if (video) video.srcObject = null;
+    const container = document.getElementById('camera-container');
+    if (container) container.style.display = 'none';
+    const statusEl = document.getElementById('camera-status');
+    if (statusEl) { statusEl.textContent = 'Point at barcode...'; statusEl.style.color = '#fff'; }
     const wrap = document.getElementById('camera-wrap');
-    wrap.classList.remove('visible');
+    if (wrap) wrap.classList.remove('visible');
   }
 
   // ── TOAST ──
