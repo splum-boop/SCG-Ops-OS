@@ -569,6 +569,7 @@
     }
     .toast.show { transform: translateX(-50%) translateY(0); }
   </style>
+  <script src="https://unpkg.com/@zxing/browser@latest/umd/index.min.js"></script>
 </head>
 <body>
 
@@ -765,6 +766,7 @@
   let pendingQueue = [];
   let lastScanMode = 'count';
   let cameraStream = null;
+  let zxingControls = null;
   let barcodeBuffer = '';
   let barcodeTimer = null;
   let lookupResultsCache = [];
@@ -1239,8 +1241,29 @@
         video.srcObject = cameraStream;
         wrap.classList.add('visible');
         showToast('Camera active — hold barcode in frame');
-        // Note: full barcode decoding via camera requires a library like ZXing
-        // Placeholder — wire in when ready
+
+        const codeReader = new ZXingBrowser.BrowserMultiFormatReader();
+        let notFoundSince = null;
+        zxingControls = await codeReader.decodeFromVideoElement(video, (result, error, controls) => {
+          if (result) {
+            notFoundSince = null;
+            const text = result.getText();
+            document.getElementById('scan-input').value = text;
+            lookupItem(text);
+            controls.stop();
+            zxingControls = null;
+            closeCamera();
+          } else if (error) {
+            if (error instanceof ZXingBrowser.NotFoundException) {
+              if (!notFoundSince) notFoundSince = Date.now();
+              else if (Date.now() - notFoundSince > 30000) {
+                controls.stop();
+                zxingControls = null;
+                closeCamera();
+              }
+            }
+          }
+        });
       } catch(e) {
         showToast('Camera access denied');
       }
@@ -1248,6 +1271,10 @@
   }
 
   function closeCamera() {
+    if (zxingControls) {
+      zxingControls.stop();
+      zxingControls = null;
+    }
     if (cameraStream) {
       cameraStream.getTracks().forEach(t => t.stop());
       cameraStream = null;
