@@ -1,0 +1,7 @@
+name: Disable GitHub Pages
+on: push
+jobs:
+  skip:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "GitHub Pages disabled - site hosted on Netlify"
