@@ -1272,14 +1272,19 @@
       });
       video.srcObject = cameraStream;
 
-      await new Promise((resolve, reject) => {
-        video.onloadedmetadata = () => { video.play().then(resolve).catch(reject); };
-        setTimeout(() => reject(new Error('Camera timeout')), 5000);
-      });
+      video.play().catch(() => {});
 
       isCameraOpen = true;
       statusEl.textContent = 'Point at barcode...';
-      startDecodeLoop();
+
+      function waitForVideo() {
+        if (video.readyState >= 2 && video.videoWidth > 0) {
+          startDecodeLoop();
+        } else {
+          setTimeout(waitForVideo, 100);
+        }
+      }
+      waitForVideo();
     } catch (err) {
       statusEl.textContent = 'Camera failed: ' + err.message;
       container.style.display = 'none';
