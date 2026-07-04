@@ -680,7 +680,8 @@
   </button>
 
   <div class="camera-wrap" id="camera-wrap">
-    <video id="camera-video" autoplay playsinline muted></video>
+    <video id="camera-video" autoplay playsinline muted style="display:none"></video>
+    <div id="html5-qrcode-container"></div>
     <div class="camera-close-btn" onclick="closeCamera()">Close Camera</div>
   </div>
 
@@ -1235,7 +1236,7 @@
       try {
         wrap.classList.add('visible');
         showToast('Camera active — hold barcode in frame');
-        html5QrcodeInstance = new Html5Qrcode('camera-video');
+        html5QrcodeInstance = new Html5Qrcode('html5-qrcode-container');
         await html5QrcodeInstance.start(
           { facingMode: 'environment' },
           { fps: 10, qrbox: 250 },
