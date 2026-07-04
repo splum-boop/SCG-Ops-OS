@@ -569,7 +569,7 @@
     }
     .toast.show { transform: translateX(-50%) translateY(0); }
   </style>
-  <script src="https://unpkg.com/@zxing/browser@latest/umd/index.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 </head>
 <body>
 
@@ -765,8 +765,7 @@
   let currentItem = null;
   let pendingQueue = [];
   let lastScanMode = 'count';
-  let cameraStream = null;
-  let zxingControls = null;
+  let html5QrcodeInstance = null;
   let barcodeBuffer = '';
   let barcodeTimer = null;
   let lookupResultsCache = [];
@@ -1234,50 +1233,35 @@
       closeCamera();
     } else {
       try {
-        cameraStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: 'environment' }
-        });
-        const video = document.getElementById('camera-video');
-        video.srcObject = cameraStream;
         wrap.classList.add('visible');
         showToast('Camera active — hold barcode in frame');
-
-        const codeReader = new ZXingBrowser.BrowserMultiFormatReader();
-        let notFoundSince = null;
-        zxingControls = await codeReader.decodeFromVideoElement(video, (result, error, controls) => {
-          if (result) {
-            notFoundSince = null;
-            const text = result.getText();
-            document.getElementById('scan-input').value = text;
-            lookupItem(text);
-            controls.stop();
-            zxingControls = null;
+        html5QrcodeInstance = new Html5Qrcode('camera-video');
+        await html5QrcodeInstance.start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: 250 },
+          (decodedText) => {
+            document.getElementById('scan-input').value = decodedText;
+            lookupItem(decodedText);
             closeCamera();
-          } else if (error) {
-            if (error instanceof ZXingBrowser.NotFoundException) {
-              if (!notFoundSince) notFoundSince = Date.now();
-              else if (Date.now() - notFoundSince > 30000) {
-                controls.stop();
-                zxingControls = null;
-                closeCamera();
-              }
-            }
-          }
-        });
+          },
+          () => { /* ignore per-frame errors */ }
+        );
       } catch(e) {
+        wrap.classList.remove('visible');
+        html5QrcodeInstance = null;
         showToast('Camera access denied');
       }
     }
   }
 
   function closeCamera() {
-    if (zxingControls) {
-      zxingControls.stop();
-      zxingControls = null;
-    }
-    if (cameraStream) {
-      cameraStream.getTracks().forEach(t => t.stop());
-      cameraStream = null;
+    if (html5QrcodeInstance) {
+      html5QrcodeInstance.stop().then(() => {
+        html5QrcodeInstance.clear();
+        html5QrcodeInstance = null;
+      }).catch(() => {
+        html5QrcodeInstance = null;
+      });
     }
     const wrap = document.getElementById('camera-wrap');
     wrap.classList.remove('visible');
