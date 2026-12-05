@@ -1,25 +1,18 @@
 # SCG Ops OS — Real-Time Operations Dashboard
 
-A single-file React dashboard that pulls live data from Airtable and displays six KPI cards with color-coded status rings, a period toggle (Daily / WTD / MTD), and a summary bar.
+A Vite + React dashboard that pulls live data from Airtable and displays six KPI cards with color-coded status rings, a period toggle (Daily / WTD / MTD), and a summary bar. The browser talks only to a Netlify function. The Airtable token is not in the page.
 
 ---
 
 ## Quick Start
 
-### 1 — Add your Airtable token
+### 1 — Set the server-only Airtable token
 
-Open `index.html` and find the `CONFIG` block near the top. Replace:
+Create a personal access token at [airtable.com/create/tokens](https://airtable.com/create/tokens) with **`data.records:read`** on base `appTxjUklSxnapgJr` only.
 
-```js
-AIRTABLE_TOKEN: 'YOUR_AIRTABLE_PERSONAL_ACCESS_TOKEN_HERE',
-```
+**Local:** copy `.env.example` to `.env` and set `AIRTABLE_TOKEN`. Do not use a `VITE_` prefix. Vite would copy a `VITE_` variable into the public JavaScript bundle.
 
-with your actual Personal Access Token from [airtable.com/create/tokens](https://airtable.com/create/tokens).
-
-**Token scopes needed:** `data.records:read` on your Airtable base
-
-> ⚠️ **Security note:** Use a scoped, read-only token limited to this one base.  
-> The token will be visible in the page source. Do not use your account-level API key.
+**Netlify:** Site configuration → Environment variables → set `AIRTABLE_TOKEN` to that token, then redeploy. After the new deploy works, delete the old `VITE_AIRTABLE_TOKEN` variable and revoke the old token in Airtable. That old token was shipped in the public bundle and returned by `/.netlify/functions/get-token`.
 
 ---
 
@@ -27,7 +20,7 @@ with your actual Personal Access Token from [airtable.com/create/tokens](https:/
 
 #### Table 1: `Daily Sales & Labor`
 
-One row per day. Expected column names (edit the `F` constants in `index.html` if yours differ):
+One row per day. Expected column names (edit `FIELDS` in `src/App.jsx` if yours differ):
 
 | Column name        | Type               | Notes                             |
 |--------------------|--------------------|-----------------------------------|
@@ -85,14 +78,9 @@ LOCATION_NAME: 'Main Location', // Center of header
 
 ---
 
-### 4 — Deploy to GitHub Pages
+### 4 — Deploy
 
-1. Push this repo to GitHub
-2. Go to **Settings → Pages**
-3. Under **Source**, choose your branch (e.g. `main`) and set folder to **`/ (root)`**
-4. Click **Save** — your dashboard will be live at `https://<your-username>.github.io/<repo-name>/`
-
-No build step required. The page loads React & Babel directly from CDN.
+Netlify builds with `npm run build` and publishes `dist`. Functions live in `netlify/functions`. The site reads Airtable only through `/.netlify/functions/airtable`, which allows this base and the tables the dashboard and handheld page use. Returned columns are limited to the ones those screens read; a new displayed column has to be added in `netlify/functions/airtable/proxy.cjs`. `/.netlify/functions/get-token` has been removed.
 
 ---
 
@@ -114,7 +102,7 @@ Data refreshes automatically every **5 minutes**. Click the ↻ button in the he
 
 ## Customising Field Names
 
-All Airtable column names are defined as constants at the top of `index.html`:
+All Airtable column names are defined as constants in `src/App.jsx`:
 
 ```js
 const F = {

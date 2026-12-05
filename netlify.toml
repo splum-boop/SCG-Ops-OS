@@ -3,6 +3,9 @@
   publish = "dist"
   functions = "netlify/functions"
 
+# The base id is hardcoded in the function and is not a client env var.
+# This omit keeps a leftover VITE_AIRTABLE_BASE_ID value from failing the
+# Netlify secrets scan until that variable is deleted from the site.
 [build.environment]
   SECRETS_SCAN_OMIT_KEYS = "VITE_AIRTABLE_BASE_ID"
 
