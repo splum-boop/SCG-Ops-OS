@@ -1,5 +1,3 @@
-'use strict';
-
 /**
  * Read-only Airtable proxy for the SCG Ops OS dashboard and handheld page.
  *
@@ -394,7 +392,7 @@ async function handler(event = {}) {
   };
 }
 
-module.exports = {
+export {
   BASE_ID,
   LIST_TABLES,
   ITEM_FIELDS,

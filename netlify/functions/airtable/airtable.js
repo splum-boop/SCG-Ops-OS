@@ -1,5 +1,3 @@
-// CommonJS on purpose. This site already runs that style of Netlify function
-// (the removed get-token.js) while package.json has "type": "module".
-const { handler } = require('./proxy.cjs');
-
-exports.handler = handler;
+// ESM because package.json has "type": "module". A CommonJS handler in that
+// package fails Netlify's function bundler.
+export { handler } from './proxy.js';

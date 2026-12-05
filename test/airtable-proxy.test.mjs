@@ -1,17 +1,14 @@
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fetchAllRecords } from '../src/utils/airtableClient.js';
-
-const require = createRequire(import.meta.url);
-const {
+import {
   handleRequest,
   handler,
   BASE_ID,
   LIST_TABLES,
-} = require('../netlify/functions/airtable/proxy.cjs');
+} from '../netlify/functions/airtable/proxy.js';
 
 const TOKEN = 'patTESTTOKENVALUE1234.abcdefghijklmnopqrstuvwxyz0123456789EXTRA';
 
