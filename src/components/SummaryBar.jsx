@@ -87,6 +87,11 @@ export default function SummaryBar({ metrics, loading, period, availableDates, s
             value={fmt(metrics?.laborCost, 'dollar')}
             loading={loading}
           />
+          <StatItem
+            label="Waste"
+            value={fmt(metrics?.wasteDollar, 'dollar')}
+            loading={loading}
+          />
 
           {/* Date range label (for WTD/MTD) */}
           {metrics?.dateLabel && period !== 'daily' && (

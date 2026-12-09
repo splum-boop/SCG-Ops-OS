@@ -164,7 +164,18 @@ export function aggregateRows(rows) {
     ? (foodCostDollarSum / grossSales) * 100
     : null;
 
-  const wastePct = avgField(rows, FIELDS.wastePct);
+  // Waste: prefer dollars (Waste $ / Gross Sales of the rows that have it). Rows without Waste $ fall back to the
+  // older "Waste %" field so history from before Waste $ existed still shows.
+  const wasteRows    = rows.filter(r => safeNum(r.fields?.[FIELDS.wasteDollar]) !== null);
+  const wasteDollar  = wasteRows.length ? sumField(wasteRows, FIELDS.wasteDollar) : null;
+  const wasteSales   = sumField(wasteRows, FIELDS.grossSales);
+  const wastePct     = (wasteDollar !== null && wasteSales > 0)
+    ? (wasteDollar / wasteSales) * 100
+    : avgField(rows, FIELDS.wastePct);
+  const wasteFood    = sumField(wasteRows, FIELDS.wasteFood);
+  const wasteSpoil   = sumField(wasteRows, FIELDS.wasteSpoil);
+  const wasteDamage  = sumField(wasteRows, FIELDS.wasteDamage);
+  const wasteShrink  = sumField(wasteRows, FIELDS.wasteShrink);
 
   // LY derived fields
   let lyLaborPct = avgField(rows, FIELDS.lyLaborPct);
@@ -202,6 +213,11 @@ export function aggregateRows(rows) {
     avgTicket,
     foodCostPct,
     wastePct,
+    wasteDollar,
+    wasteFood,
+    wasteSpoil,
+    wasteDamage,
+    wasteShrink,
     lyGrossSales,
     lyLaborCost,
     lyLaborHours,
