@@ -10,6 +10,7 @@ import SummaryBar from './components/SummaryBar.jsx';
 import InvoicePanels from './components/InvoicePanels.jsx';
 import VendorSchedule from './components/VendorSchedule.jsx';
 import WastePanel from './components/WastePanel.jsx';
+import FuelPanel from './components/FuelPanel.jsx';
 
 // ── Auto-refresh ──────────────────────────────────────────────────────────────
 export const CONFIG = {
@@ -52,6 +53,10 @@ export const FIELDS = {
   wasteSpoil:     'Waste - Spoilage/Expired $',
   wasteDamage:    'Waste - Damaged $',
   wasteShrink:    'Waste - Shrink/Unknown $',
+  // Fuel (c-store / travel center; separate from Gross Sales = in-store)
+  fuelGallons:    'Fuel Gallons',
+  fuelSales:      'Fuel Sales $',
+  fuelMargin:     'Fuel Margin $',
   // KPI Targets
   kpiMetric:         'Metric',
   kpiTargetPct:      '% Target Value',
@@ -372,6 +377,22 @@ export default function App() {
 
   const showAllLocations = selectedLocationId === null && locations.length > 1;
 
+  // Fuel: rows in the current location scope that have fuel gallons. Panel hides when there are none.
+  const fuelRecords = useMemo(() => filteredRecords.filter(r => {
+    const g = parseFloat(r.fields?.[FIELDS.fuelGallons]);
+    return isFinite(g);
+  }), [filteredRecords]);
+  const fuelTitle = useMemo(() => {
+    if (!showAllLocations) return 'Fuel';
+    const ids = new Set();
+    for (const r of fuelRecords) {
+      const v = r.fields?.[locationFieldName];
+      (Array.isArray(v) ? v : [v]).forEach(x => { if (x) ids.add(typeof x === 'object' ? x.id : x); });
+    }
+    const names = locations.filter(l => ids.has(l.id)).map(l => l.name.trim());
+    return names.length ? 'Fuel · ' + names.join(', ') : 'Fuel';
+  }, [showAllLocations, fuelRecords, locations, locationFieldName]);
+
   return (
     <div style={{ minHeight: '100vh', backgroundColor: 'var(--bg-base)', padding: '0 0 48px' }}>
       {/* Header */}
@@ -484,6 +505,17 @@ export default function App() {
             targetsMap={targetsMap}
             loading={loading}
             title={showAllLocations ? 'Waste · All Locations' : 'Waste'}
+          />
+        )}
+
+        {/* Fuel: only for locations that sell fuel (rows that carry Fuel Gallons) */}
+        {availableDates.length > 0 && fuelRecords.length > 0 && (
+          <FuelPanel
+            fuelRecords={fuelRecords}
+            period={period}
+            resolvedDate={resolvedDate}
+            loading={loading}
+            title={fuelTitle}
           />
         )}
 

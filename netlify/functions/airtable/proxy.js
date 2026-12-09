@@ -42,6 +42,9 @@ const LIST_TABLES = {
     'Waste - Spoilage/Expired $',
     'Waste - Damaged $',
     'Waste - Shrink/Unknown $',
+    'Fuel Gallons',
+    'Fuel Sales $',
+    'Fuel Margin $',
   ],
   'KPI Targets': [
     'Name',
