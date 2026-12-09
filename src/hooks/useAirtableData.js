@@ -72,6 +72,7 @@ export function useAirtableData(selectedLocationId) {
         locationRecs.map(r => ({
           id:   r.id,
           name: resolveLocationName(r),
+          storeNum: r.fields?.['Store #'] ?? null,
         }))
       );
       setLastUpdated(new Date());

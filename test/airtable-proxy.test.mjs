@@ -81,8 +81,6 @@ test('list is limited to dashboard tables and this base', async () => {
     'Items Master',
     'Store Inventory',
     'Clients',
-    'Invoices',
-    'Vendors Catalog',
     'tblgStkhVAuWoFT8K',
     'Daily Sales & Labor/../../Clients',
     '',
@@ -433,4 +431,18 @@ test('client tree has no direct Airtable URL', () => {
       assert.equal(text.includes('VITE_AIRTABLE'), false, full);
     }
   }
+});
+
+test('base id comes from server env AIRTABLE_BASE_ID, with the demo base as fallback', async () => {
+  const a = mockFetch([]);
+  await post({ op: 'list', table: 'Invoices' }, { env: { AIRTABLE_TOKEN: TOKEN, AIRTABLE_BASE_ID: 'appNEWCLIENT12345' }, fetchImpl: a.fetchImpl });
+  assert.equal(new URL(a.calls[0].url).pathname, '/v0/appNEWCLIENT12345/Invoices');
+
+  const b = mockFetch([]);
+  await post({ op: 'list', table: 'tblfrLtcI2LLGkdQn' }, { env: { AIRTABLE_TOKEN: TOKEN, AIRTABLE_BASE_ID: 'not-a-base' }, fetchImpl: b.fetchImpl });
+  assert.equal(new URL(b.calls[0].url).pathname, '/v0/' + BASE_ID + '/Invoices');
+
+  const c = mockFetch([]);
+  await post({ op: 'list', table: 'Vendors Catalog' }, { env: { AIRTABLE_TOKEN: TOKEN, AIRTABLE_TABLE_VENDORS: 'Vendor List' }, fetchImpl: c.fetchImpl });
+  assert.equal(new URL(c.calls[0].url).pathname, '/v0/' + BASE_ID + '/Vendor%20List');
 });

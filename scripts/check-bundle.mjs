@@ -10,7 +10,8 @@ const rules = [
   { name: 'get-token function', re: /get-token/ },
   { name: 'Bearer credential', re: /Bearer\s+[A-Za-z0-9._-]{8,}/ },
   { name: 'Airtable personal access token', re: /pat[A-Za-z0-9]{14,}\.[A-Za-z0-9]{10,}/ },
-  { name: 'Airtable base id', re: /appTxjUklSxnapgJr/ },
+  { name: 'Airtable base id', re: /\bapp[A-Za-z0-9]{14}\b/ },
+  { name: 'Airtable table id', re: /\btbl[A-Za-z0-9]{14}\b/ },
 ];
 
 async function walk(dir) {

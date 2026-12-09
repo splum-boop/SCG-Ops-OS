@@ -2,7 +2,8 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { CONFIG } from '../App.jsx';
 import { fetchAllRecords } from '../utils/airtableClient.js';
 
-export const INVOICES_TABLE_ID = 'tblfrLtcI2LLGkdQn';
+// Logical name; the Netlify function maps it to the Airtable table (by name, or an env override).
+export const INVOICES_TABLE_ID = 'Invoices';
 
 export function useInvoiceData() {
   const [invoiceRecords, setInvoiceRecords] = useState([]);

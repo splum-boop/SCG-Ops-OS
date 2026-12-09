@@ -540,6 +540,7 @@ export default function App() {
         invoiceLoading={invoiceLoading}
         invoicePeriod={period}
         selectedLocationId={selectedLocationId}
+        locations={locations}
       />
 
       <VendorSchedule

@@ -9,11 +9,13 @@ const FIELDS = {
   paymentTriggered: 'Payment Triggered',
 };
 
-const STORE_MAP = [
-  { id: 'rec5IYj1Mt8jqmX5Y', name: 'Riverside Convenience & Gas' },
-  { id: 'rec4RPWrtrNQKSGcX', name: 'Midtown Grille' },
-  { id: 'recCDNFEHS1bgH8lU', name: 'Miller Catering' },
-];
+// Stores come from the Store Locations table (passed in as the locations prop), so a copied base with new
+// record ids works without code changes. Ordered by Store # when that field is numeric.
+function orderLocations(locations) {
+  const list = (locations || []).map(l => ({ id: l.id, name: String(l.name || '').trim(), n: parseFloat(l.storeNum) }));
+  if (list.length > 1 && list.every(l => isFinite(l.n))) list.sort((a, b) => a.n - b.n);
+  return list;
+}
 
 function fmtDollar(v) {
   return `$${(v || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -126,15 +128,16 @@ function StoreCard({ store, metrics, loading, single }) {
   );
 }
 
-export default function InvoicePanels({ invoiceRecords, invoiceLoading, invoicePeriod, selectedLocationId }) {
+export default function InvoicePanels({ invoiceRecords, invoiceLoading, invoicePeriod, selectedLocationId, locations }) {
+  const stores = useMemo(() => orderLocations(locations), [locations]);
   const filteredRecords = useMemo(
     () => filterByPeriod(invoiceRecords || [], invoicePeriod),
     [invoiceRecords, invoicePeriod]
   );
 
   const visibleStores = selectedLocationId
-    ? STORE_MAP.filter(s => s.id === selectedLocationId)
-    : STORE_MAP;
+    ? stores.filter(s => s.id === selectedLocationId)
+    : stores;
 
   return (
     <div style={{ padding: '16px 24px', borderBottom: '1px solid var(--border)' }}>

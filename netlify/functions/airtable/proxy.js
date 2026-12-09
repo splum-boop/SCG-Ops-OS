@@ -5,10 +5,47 @@
  * a table outside the allowlist, or an HTTP method. Handheld writes do not
  * go to Airtable; they are posted to the existing Make webhook from the page.
  *
- * Base is fixed: appTxjUklSxnapgJr
+ * Base and table ids are NOT fixed in code. The base comes from the server-side env var
+ * AIRTABLE_BASE_ID (falls back to the demo base below). Tables are addressed by NAME, which a
+ * duplicated base keeps; optional env overrides exist if a client renames a table:
+ *   AIRTABLE_TABLE_DAILY_SALES, AIRTABLE_TABLE_KPI_TARGETS, AIRTABLE_TABLE_STORE_LOCATIONS,
+ *   AIRTABLE_TABLE_INVOICES, AIRTABLE_TABLE_VENDORS, AIRTABLE_TABLE_STORE_USERS,
+ *   AIRTABLE_TABLE_ITEMS, AIRTABLE_TABLE_INVENTORY
+ * None of these are VITE_ variables, so none reach the browser.
  */
 
-const BASE_ID = 'appTxjUklSxnapgJr';
+const DEFAULT_BASE_ID = 'appTxjUklSxnapgJr';
+const BASE_ID_RE = /^app[A-Za-z0-9]{14}$/;
+
+function getBaseId(env) {
+  const v = env && typeof env.AIRTABLE_BASE_ID === 'string' ? env.AIRTABLE_BASE_ID.trim() : '';
+  return BASE_ID_RE.test(v) ? v : DEFAULT_BASE_ID;
+}
+
+// Logical table name (what the browser asks for) -> env override + default Airtable table name.
+const TABLE_CONFIG = {
+  'Daily Sales & Labor': { env: 'AIRTABLE_TABLE_DAILY_SALES', fallback: 'Daily Sales & Labor' },
+  'KPI Targets':         { env: 'AIRTABLE_TABLE_KPI_TARGETS', fallback: 'KPI Targets' },
+  'Store Locations':     { env: 'AIRTABLE_TABLE_STORE_LOCATIONS', fallback: 'Store Locations' },
+  'Invoices':            { env: 'AIRTABLE_TABLE_INVOICES', fallback: 'Invoices' },
+  'Vendors Catalog':     { env: 'AIRTABLE_TABLE_VENDORS', fallback: 'Vendors Catalog' },
+  'Store Users':         { env: 'AIRTABLE_TABLE_STORE_USERS', fallback: 'Store Users' },
+  'Items Master':        { env: 'AIRTABLE_TABLE_ITEMS', fallback: 'Items Master' },
+  'Store Inventory':     { env: 'AIRTABLE_TABLE_INVENTORY', fallback: 'Store Inventory' },
+};
+
+// Old bundles asked for these two tables by id. Accept them as aliases so a cached page keeps working.
+const LEGACY_TABLE_IDS = {
+  tblfrLtcI2LLGkdQn: 'Invoices',
+  tbl6lZrvp0ZlEtrAa: 'Vendors Catalog',
+};
+
+function resolveTable(logical, env) {
+  const cfg = TABLE_CONFIG[logical];
+  if (!cfg) return null;
+  const v = env && typeof env[cfg.env] === 'string' ? env[cfg.env].trim() : '';
+  return v || cfg.fallback;
+}
 const API_ROOT = 'https://api.airtable.com/v0';
 const MAX_BODY_CHARS = 8000;
 const RECORD_ID = /^rec[a-zA-Z0-9]{10,20}$/;
@@ -59,7 +96,7 @@ const LIST_TABLES = {
   ],
   'Store Locations': ['Store Name', 'Store #'],
   // Invoices
-  tblfrLtcI2LLGkdQn: [
+  'Invoices': [
     'Status',
     'Total Amount',
     'Store Location',
@@ -67,7 +104,7 @@ const LIST_TABLES = {
     'Payment Triggered',
   ],
   // Vendors Catalog
-  tbl6lZrvp0ZlEtrAa: [
+  'Vendors Catalog': [
     'Vendor Name',
     'Order Day',
     'Delivery Day',
@@ -127,6 +164,7 @@ function escapeFormulaSingle(value) {
 }
 
 async function airtableGet({ table, recordId, params, fields, env, fetchImpl }) {
+  const actualTable = resolveTable(table, env) || table;
   const token = env && env.AIRTABLE_TOKEN;
   if (!token || typeof token !== 'string') {
     const error = new Error('MISSING_TOKEN');
@@ -134,7 +172,7 @@ async function airtableGet({ table, recordId, params, fields, env, fetchImpl }) 
     throw error;
   }
 
-  const segments = [BASE_ID, encodeURIComponent(table)];
+  const segments = [getBaseId(env), encodeURIComponent(actualTable)];
   if (recordId) segments.push(encodeURIComponent(recordId));
   const url = new URL(`${API_ROOT}/${segments.join('/')}`);
   if (params) {
@@ -167,8 +205,11 @@ async function airtableGet({ table, recordId, params, fields, env, fetchImpl }) 
 }
 
 async function listRecords(payload, env, fetchImpl) {
-  const table = payload.table;
-  const fields = Object.prototype.hasOwnProperty.call(LIST_TABLES, table) ? LIST_TABLES[table] : null;
+  let table = payload.table;
+  if (typeof table === 'string' && Object.prototype.hasOwnProperty.call(LEGACY_TABLE_IDS, table)) {
+    table = LEGACY_TABLE_IDS[table];
+  }
+  const fields = typeof table === 'string' && Object.prototype.hasOwnProperty.call(LIST_TABLES, table) ? LIST_TABLES[table] : null;
   if (!fields) return jsonResult(400, { error: 'Table is not available' });
 
   const params = {};
@@ -401,7 +442,9 @@ async function handler(event = {}) {
 }
 
 export {
-  BASE_ID,
+  DEFAULT_BASE_ID as BASE_ID,
+  getBaseId,
+  resolveTable,
   LIST_TABLES,
   ITEM_FIELDS,
   INVENTORY_FIELDS,
