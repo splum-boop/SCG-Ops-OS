@@ -37,6 +37,11 @@ const LIST_TABLES = {
     'Store # (from Location #)',
     'Food Cost $',
     'Waste %',
+    'Waste $',
+    'Waste - Food/Prep $',
+    'Waste - Spoilage/Expired $',
+    'Waste - Damaged $',
+    'Waste - Shrink/Unknown $',
   ],
   'KPI Targets': [
     'Name',

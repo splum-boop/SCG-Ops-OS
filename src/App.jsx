@@ -9,6 +9,7 @@ import LocationSelector from './components/LocationSelector.jsx';
 import SummaryBar from './components/SummaryBar.jsx';
 import InvoicePanels from './components/InvoicePanels.jsx';
 import VendorSchedule from './components/VendorSchedule.jsx';
+import WastePanel from './components/WastePanel.jsx';
 
 // ── Auto-refresh ──────────────────────────────────────────────────────────────
 export const CONFIG = {
@@ -46,6 +47,11 @@ export const FIELDS = {
   // Food Cost / Waste (optional fields — may not exist)
   foodCostDollar: 'Food Cost $',
   wastePct:       'Waste %',
+  wasteDollar:    'Waste $',
+  wasteFood:      'Waste - Food/Prep $',
+  wasteSpoil:     'Waste - Spoilage/Expired $',
+  wasteDamage:    'Waste - Damaged $',
+  wasteShrink:    'Waste - Shrink/Unknown $',
   // KPI Targets
   kpiMetric:         'Metric',
   kpiTargetPct:      '% Target Value',
@@ -145,11 +151,23 @@ function AllLocationsScorecard({ salesRecords, locations, targetsMap, period, se
             )
           : 'gray';
 
+        const wasteTarget = targetsMap[KPI.WASTE];
+        const wasteColor = metrics && wasteTarget && metrics.wastePct != null
+          ? getKpiColor(
+              metrics.wastePct,
+              wasteTarget.target,
+              wasteTarget.yellowThreshold,
+              wasteTarget.redThreshold,
+              wasteTarget.higherIsBetter
+            )
+          : 'gray';
+
         return (
           <div
             key={loc.id}
             style={{
               display: 'flex',
+              flexWrap: 'wrap',
               alignItems: 'center',
               gap: '16px',
               padding: '14px 20px',
@@ -183,6 +201,20 @@ function AllLocationsScorecard({ salesRecords, locations, targetsMap, period, se
               <span style={{ color: 'var(--text-secondary)', fontSize: '12px', marginRight: '4px' }}>Labor %</span>
               <span style={{ fontWeight: 700, fontSize: '15px', color: 'var(--text-primary)' }}>
                 {metrics ? fmtVal(metrics.laborPct, KPI.LABOR_PCT) : '—'}
+              </span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span
+                style={{
+                  width: '10px', height: '10px', borderRadius: '50%',
+                  backgroundColor: colorHex(wasteColor), flexShrink: 0,
+                }}
+              />
+              <span style={{ color: 'var(--text-secondary)', fontSize: '12px', marginRight: '4px' }}>Waste</span>
+              <span style={{ fontWeight: 700, fontSize: '15px', color: 'var(--text-primary)' }}>
+                {metrics && metrics.wasteDollar != null
+                  ? '$' + Math.round(metrics.wasteDollar).toLocaleString() + ' · ' + fmtVal(metrics.wastePct, KPI.WASTE)
+                  : (metrics ? fmtVal(metrics.wastePct, KPI.WASTE) : '—')}
               </span>
             </div>
           </div>
@@ -441,6 +473,18 @@ export default function App() {
               />
             ))}
           </div>
+        )}
+
+        {/* Waste: $ and % of sales, category split and 14-day trend for the current scope */}
+        {availableDates.length > 0 && (
+          <WastePanel
+            metrics={metrics}
+            records={filteredRecords}
+            resolvedDate={resolvedDate}
+            targetsMap={targetsMap}
+            loading={loading}
+            title={showAllLocations ? 'Waste · All Locations' : 'Waste'}
+          />
         )}
 
         {/* Empty state */}
